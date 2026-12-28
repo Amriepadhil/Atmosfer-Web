@@ -2,7 +2,7 @@ name: Deploy to GitHub Pages
 
 on:
   push:
-    branches: ['main']
+    branches: ['main', 'master']
   workflow_dispatch:
 
 permissions:
@@ -31,11 +31,17 @@ jobs:
           if [ -f package-lock.json ]; then
             npm ci
           else
-            npm install --no-audit --no-fund
+            npm install --no-audit --no-fund --legacy-peer-deps
           fi
 
       - name: Build site
         run: npm run build
+
+      - name: Verify built paths are relative
+        run: |
+          test -f dist/index.html
+          grep -q './assets/' dist/index.html
+          ! grep -q 'src="/src/' dist/index.html
 
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3
