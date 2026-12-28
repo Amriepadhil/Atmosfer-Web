@@ -1,0 +1,460 @@
+{
+  "entities": {
+    "SiteSettings": {
+      "title": "SiteSettings",
+      "description": "Public homepage configuration managed by admins.",
+      "type": "object",
+      "properties": {
+        "slogan": { "type": "string", "minLength": 1, "maxLength": 240 },
+        "batchName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "year": { "type": "string", "pattern": "^[0-9]{4}$", "maxLength": 4 },
+        "heroImageUrl": { "type": "string", "maxLength": 700000 },
+        "heroKicker": { "type": "string", "maxLength": 100 },
+        "aboutDescription": { "type": "string", "maxLength": 800 },
+        "maleCountOverride": { "type": "integer" },
+        "femaleCountOverride": { "type": "integer" },
+        "footerDescription": { "type": "string", "maxLength": 300 },
+        "footerCredit": { "type": "string", "maxLength": 160 },
+        "updatedByMemberId": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["slogan", "batchName", "year", "heroImageUrl", "heroKicker", "updatedAt"]
+    },
+    "SiteCopySettings": {
+      "title": "SiteCopySettings",
+      "description": "Editable headings, labels, navigation text, and section copy across the public website.",
+      "type": "object",
+      "properties": {
+        "brandName": { "type": "string", "maxLength": 60 },
+        "navHome": { "type": "string", "maxLength": 32 },
+        "navTentang": { "type": "string", "maxLength": 32 },
+        "navStruktur": { "type": "string", "maxLength": 32 },
+        "navAnggota": { "type": "string", "maxLength": 32 },
+        "navGallery": { "type": "string", "maxLength": 32 },
+        "navPrestasi": { "type": "string", "maxLength": 32 },
+        "navAcara": { "type": "string", "maxLength": 32 },
+        "navVoting": { "type": "string", "maxLength": 32 },
+        "navSaran": { "type": "string", "maxLength": 32 },
+        "aboutKicker": { "type": "string", "maxLength": 80 },
+        "aboutTitlePrefix": { "type": "string", "maxLength": 60 },
+        "statTotalLabel": { "type": "string", "maxLength": 50 },
+        "statMaleLabel": { "type": "string", "maxLength": 50 },
+        "statFemaleLabel": { "type": "string", "maxLength": 50 },
+        "strukturKicker": { "type": "string", "maxLength": 80 },
+        "strukturTitle": { "type": "string", "maxLength": 80 },
+        "strukturSubtitle": { "type": "string", "maxLength": 240 },
+        "strukturBaninLabel": { "type": "string", "maxLength": 40 },
+        "strukturBanatLabel": { "type": "string", "maxLength": 40 },
+        "anggotaKicker": { "type": "string", "maxLength": 80 },
+        "anggotaTitle": { "type": "string", "maxLength": 80 },
+        "anggotaSubtitle": { "type": "string", "maxLength": 240 },
+        "anggotaSearchPlaceholder": { "type": "string", "maxLength": 100 },
+        "galleryKicker": { "type": "string", "maxLength": 80 },
+        "galleryTitle": { "type": "string", "maxLength": 80 },
+        "gallerySubtitle": { "type": "string", "maxLength": 240 },
+        "prestasiKicker": { "type": "string", "maxLength": 80 },
+        "prestasiTitle": { "type": "string", "maxLength": 80 },
+        "prestasiSubtitle": { "type": "string", "maxLength": 240 },
+        "acaraKicker": { "type": "string", "maxLength": 80 },
+        "acaraTitle": { "type": "string", "maxLength": 80 },
+        "acaraSubtitle": { "type": "string", "maxLength": 240 },
+        "acaraUpcomingLabel": { "type": "string", "maxLength": 40 },
+        "acaraCompletedLabel": { "type": "string", "maxLength": 40 },
+        "votingKicker": { "type": "string", "maxLength": 80 },
+        "votingTitle": { "type": "string", "maxLength": 80 },
+        "votingSubtitle": { "type": "string", "maxLength": 240 },
+        "votingReminderText": { "type": "string", "maxLength": 300 },
+        "votingClosedBanner": { "type": "string", "maxLength": 120 },
+        "saranKicker": { "type": "string", "maxLength": 80 },
+        "saranTitle": { "type": "string", "maxLength": 80 },
+        "saranSubtitle": { "type": "string", "maxLength": 280 },
+        "saranSubmitLabel": { "type": "string", "maxLength": 50 },
+        "footerQuickLinkTitle": { "type": "string", "maxLength": 50 },
+        "footerCopyrightSuffix": { "type": "string", "maxLength": 120 },
+        "updatedByMemberId": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["updatedAt"]
+    },
+    "AppearanceSettings": {
+      "title": "AppearanceSettings",
+      "description": "Editable hero background, text content, font sizes, alignment/position, overlay opacity, and about banner image.",
+      "type": "object",
+      "properties": {
+        "brandIconUrl": { "type": "string", "maxLength": 700000 },
+        "heroImageUrl": { "type": "string", "maxLength": 700000 },
+        "heroImagePosition": { "type": "string", "enum": ["top", "center", "bottom"] },
+        "heroImageUrlMobile": { "type": "string", "maxLength": 700000 },
+        "heroMobileImagePosition": { "type": "string", "enum": ["left", "center", "right", "top", "bottom"] },
+        "heroMobileImageFit": { "type": "string", "enum": ["cover", "contain"] },
+        "heroOverlayOpacity": { "type": "number", "minimum": 0.25, "maximum": 0.85 },
+        "heroTitle": { "type": "string", "maxLength": 120 },
+        "heroSubtitle": { "type": "string", "maxLength": 240 },
+        "heroTitleSize": { "type": "string", "enum": ["sm", "md", "lg", "xl"] },
+        "heroSubtitleSize": { "type": "string", "enum": ["sm", "md", "lg"] },
+        "heroAlignX": { "type": "string", "enum": ["left", "center", "right"] },
+        "heroAlignY": { "type": "string", "enum": ["top", "center", "bottom"] },
+        "heroPrimaryCtaLabel": { "type": "string", "maxLength": 40 },
+        "heroSecondaryCtaLabel": { "type": "string", "maxLength": 40 },
+        "aboutBannerImageUrl": { "type": "string", "maxLength": 700000 },
+        "updatedByMemberId": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["heroImageUrl", "heroOverlayOpacity", "aboutBannerImageUrl", "updatedAt"]
+    },
+    "SocialSettings": {
+      "title": "SocialSettings",
+      "description": "Optional social media links and preview images for Instagram, Spotify, and TikTok.",
+      "type": "object",
+      "properties": {
+        "instagramUrl": { "type": "string", "maxLength": 500 },
+        "instagramLabel": { "type": "string", "maxLength": 80 },
+        "instagramImageUrl": { "type": "string", "maxLength": 700000 },
+        "spotifyUrl": { "type": "string", "maxLength": 500 },
+        "spotifyLabel": { "type": "string", "maxLength": 80 },
+        "spotifyImageUrl": { "type": "string", "maxLength": 700000 },
+        "tiktokUrl": { "type": "string", "maxLength": 500 },
+        "tiktokLabel": { "type": "string", "maxLength": 80 },
+        "tiktokImageUrl": { "type": "string", "maxLength": 700000 },
+        "updatedByMemberId": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["instagramUrl", "instagramLabel", "instagramImageUrl", "spotifyUrl", "spotifyLabel", "spotifyImageUrl", "tiktokUrl", "tiktokLabel", "tiktokImageUrl", "updatedAt"]
+    },
+    "ContactSettings": {
+      "title": "ContactSettings",
+      "description": "WhatsApp destination numbers for the suggestion box (not displayed openly).",
+      "type": "object",
+      "properties": {
+        "adminWhatsapp": { "type": "string", "pattern": "^(|628[0-9]{7,13})$", "maxLength": 16 },
+        "chairWhatsapp": { "type": "string", "pattern": "^(|628[0-9]{7,13})$", "maxLength": 16 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["adminWhatsapp", "chairWhatsapp", "updatedAt"]
+    },
+    "AdminEntry": {
+      "title": "AdminEntry",
+      "description": "Admin email allowlist document keyed by lowercase email.",
+      "type": "object",
+      "properties": {
+        "email": { "type": "string", "format": "email", "maxLength": 160 },
+        "addedBy": { "type": "string", "maxLength": 160 },
+        "addedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["email", "addedBy", "addedAt"]
+    },
+    "MemberAdminEntry": {
+      "title": "MemberAdminEntry",
+      "description": "Member-name admin allowlist document keyed by registered memberId so appointed members can open Admin Panel without Google login.",
+      "type": "object",
+      "properties": {
+        "memberId": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
+        "fullName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "addedBy": { "type": "string", "maxLength": 160 },
+        "addedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["memberId", "fullName", "addedBy", "addedAt"]
+    },
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated user account profile and anti-spam status.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "email": { "type": "string", "maxLength": 160, "description": "Account email address (empty string for phone-only accounts)." },
+        "phoneNumber": { "type": "string", "maxLength": 24, "description": "Verified E.164 phone number for Phone Auth accounts." },
+        "googleName": { "type": "string", "maxLength": 120 },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "photoURL": { "type": "string", "maxLength": 700000 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "lastLoginAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" },
+        "isBlocked": { "type": "boolean" },
+        "blockedAt": { "type": "string", "format": "date-time" },
+        "blockedReason": { "type": "string", "maxLength": 300 },
+        "memberNameCompleted": { "type": "boolean" }
+      },
+      "required": ["uid", "email", "googleName", "displayName", "photoURL", "createdAt", "lastLoginAt", "isBlocked"]
+    },
+    "Member": {
+      "title": "Member",
+      "description": "Public cohort member portrait card (no personal phone/email).",
+      "type": "object",
+      "properties": {
+        "fullName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "role": { "type": "string", "maxLength": 80 },
+        "photoUrl": { "type": "string", "maxLength": 700000 },
+        "gender": { "type": "string", "enum": ["L", "P", ""] },
+        "handle": { "type": "string", "maxLength": 60 },
+        "order": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedByMemberId": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["fullName", "role", "photoUrl", "order", "createdAt", "updatedAt"]
+    },
+    "Achievement": {
+      "title": "Achievement",
+      "description": "Cohort achievement showcase card displayed in Prestasi section.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "description": { "type": "string", "maxLength": 600 },
+        "imageUrl": { "type": "string", "maxLength": 700000 },
+        "year": { "type": "string", "pattern": "^(|[0-9]{4})$", "maxLength": 4 },
+        "order": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedByMemberId": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "description", "imageUrl", "year", "order", "createdAt", "updatedAt"]
+    },
+    "Officer": {
+      "title": "Officer",
+      "description": "Hierarchical organization officer node for Struktur Pengurus tree diagram.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "role": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "division": { "type": "string", "enum": ["banin", "banat"] },
+        "parentId": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
+        "photoUrl": { "type": "string", "maxLength": 700000 },
+        "period": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "order": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedByMemberId": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "role", "parentId", "photoUrl", "period", "order", "createdAt", "updatedAt"]
+    },
+    "BoardMember": {
+      "title": "BoardMember",
+      "description": "Legacy executive committee member cards (superseded by officers).",
+      "type": "object",
+      "properties": {
+        "position": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "fullName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "period": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "photoUrl": { "type": "string", "maxLength": 700000 },
+        "order": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["position", "fullName", "period", "photoUrl", "order", "createdAt", "updatedAt"]
+    },
+    "Suggestion": {
+      "title": "Suggestion",
+      "description": "In-web suggestion box message readable and manageable only by admins.",
+      "type": "object",
+      "properties": {
+        "recipient": { "type": "string", "enum": ["Admin", "Ketua Angkatan"] },
+        "senderName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "senderUid": { "type": "string", "maxLength": 128 },
+        "category": { "type": "string", "maxLength": 40 },
+        "message": { "type": "string", "minLength": 3, "maxLength": 1500 },
+        "status": { "type": "string", "enum": ["baru", "dibaca", "selesai"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["recipient", "senderName", "senderUid", "category", "message", "status", "createdAt", "updatedAt"]
+    },
+    "GalleryPhoto": {
+      "title": "GalleryPhoto",
+      "description": "Bento grid photo item in Potret Bersama.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "caption": { "type": "string", "maxLength": 360 },
+        "dateLabel": { "type": "string", "maxLength": 60 },
+        "imageUrl": { "type": "string", "minLength": 1, "maxLength": 700000 },
+        "span": { "type": "string", "enum": ["wide", "tall", "normal"] },
+        "order": { "type": "integer" },
+        "updatedByMemberId": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "caption", "dateLabel", "imageUrl", "span", "order", "createdAt"]
+    },
+    "Story": {
+      "title": "Story",
+      "description": "Alumni story or article (draft until approved by admin).",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "category": { "type": "string", "enum": ["Karier", "Kuliah", "Kenangan"] },
+        "excerpt": { "type": "string", "minLength": 1, "maxLength": 300 },
+        "content": { "type": "string", "minLength": 1, "maxLength": 12000 },
+        "coverUrl": { "type": "string", "maxLength": 700000 },
+        "authorName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "authorUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "dateLabel": { "type": "string", "maxLength": 60 },
+        "status": { "type": "string", "enum": ["draft", "published"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "category", "excerpt", "content", "coverUrl", "authorName", "authorUid", "dateLabel", "status", "createdAt", "updatedAt"]
+    },
+    "Event": {
+      "title": "Event",
+      "description": "Cohort agenda item with Google Calendar export and RSVP.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "description": { "type": "string", "maxLength": 1200 },
+        "startAt": { "type": "string", "format": "date-time" },
+        "endAt": { "type": "string", "format": "date-time" },
+        "location": { "type": "string", "maxLength": 200 },
+        "imageUrl": { "type": "string", "maxLength": 700000 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedByMemberId": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "description", "startAt", "endAt", "location", "imageUrl", "createdAt", "updatedAt"]
+    },
+    "Rsvp": {
+      "title": "Rsvp",
+      "description": "Attendance confirmation keyed by {eventId}_{uid}.",
+      "type": "object",
+      "properties": {
+        "eventId": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "memberId": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["eventId", "userId", "displayName", "createdAt"]
+    },
+    "Election": {
+      "title": "Election",
+      "description": "Multi-session closed voting/polling event.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "category": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "description": { "type": "string", "maxLength": 1000 },
+        "startAt": { "type": "string", "format": "date-time" },
+        "endAt": { "type": "string", "format": "date-time" },
+        "announceAt": { "type": "string", "format": "date-time" },
+        "status": { "type": "string", "enum": ["aktif", "arsip"] },
+        "options": { "type": "array", "description": "Bounded list of 2..20 voting options {id, label, description, imageUrl}." },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedByMemberId": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "category", "description", "startAt", "endAt", "announceAt", "status", "options", "createdAt", "updatedAt"]
+    },
+    "Vote": {
+      "title": "Vote",
+      "description": "Sealed ballot keyed by {electionId}_{uid}; choice hidden until announceAt.",
+      "type": "object",
+      "properties": {
+        "electionId": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "memberId": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
+        "optionId": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 64 },
+        "announceAt": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["electionId", "userId", "optionId", "announceAt", "createdAt"]
+    },
+    "VoteReceipt": {
+      "title": "VoteReceipt",
+      "description": "Participation receipt keyed by {electionId}_{uid} without revealing candidate choice.",
+      "type": "object",
+      "properties": {
+        "electionId": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "memberId": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
+        "voterDisplayName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["electionId", "userId", "voterDisplayName", "createdAt"]
+    },
+    "AdminLog": {
+      "title": "AdminLog",
+      "description": "Immutable admin audit log entry.",
+      "type": "object",
+      "properties": {
+        "adminEmail": { "type": "string", "format": "email", "maxLength": 160 },
+        "adminUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "adminMemberId": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
+        "targetUid": { "type": "string", "maxLength": 128 },
+        "targetType": { "type": "string", "maxLength": 60 },
+        "targetId": { "type": "string", "maxLength": 160 },
+        "action": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "detail": { "type": "string", "minLength": 1, "maxLength": 400 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["adminEmail", "targetUid", "action", "detail", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/settings/{docId}": {
+      "schema": { "$ref": "#/entities/SiteSettings" },
+      "description": "Stores settings/site, settings/appearance, and settings/social configuration."
+    },
+    "/admins/{adminEmail}": {
+      "schema": { "$ref": "#/entities/AdminEntry" },
+      "description": "Allowlist of admin emails keyed by lowercase email."
+    },
+    "/memberAdmins/{memberId}": {
+      "schema": { "$ref": "#/entities/MemberAdminEntry" },
+      "description": "Allowlist of member-name admins keyed by registered memberId."
+    },
+    "/users/{uid}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "User account profiles (PII restricted to owner or admin)."
+    },
+    "/members/{memberId}": {
+      "schema": { "$ref": "#/entities/Member" },
+      "description": "Public cohort portrait directory."
+    },
+    "/officers/{officerId}": {
+      "schema": { "$ref": "#/entities/Officer" },
+      "description": "Hierarchical Struktur Pengurus tree nodes."
+    },
+    "/board/{boardId}": {
+      "schema": { "$ref": "#/entities/BoardMember" },
+      "description": "Legacy executive committee cards."
+    },
+    "/suggestions/{suggestionId}": {
+      "schema": { "$ref": "#/entities/Suggestion" },
+      "description": "In-web suggestion box messages (admin read/manage only)."
+    },
+    "/gallery/{photoId}": {
+      "schema": { "$ref": "#/entities/GalleryPhoto" },
+      "description": "Potret Bersama gallery items."
+    },
+    "/achievements/{achievementId}": {
+      "schema": { "$ref": "#/entities/Achievement" },
+      "description": "Cohort achievements showcased in Prestasi section."
+    },
+    "/stories/{storyId}": {
+      "schema": { "$ref": "#/entities/Story" },
+      "description": "Stories (published public, drafts visible to author and admin)."
+    },
+    "/events/{eventId}": {
+      "schema": { "$ref": "#/entities/Event" },
+      "description": "Cohort agenda events."
+    },
+    "/rsvps/{rsvpId}": {
+      "schema": { "$ref": "#/entities/Rsvp" },
+      "description": "Event RSVPs keyed by {eventId}_{uid}."
+    },
+    "/elections/{electionId}": {
+      "schema": { "$ref": "#/entities/Election" },
+      "description": "Multi-session closed voting configurations."
+    },
+    "/votes/{voteId}": {
+      "schema": { "$ref": "#/entities/Vote" },
+      "description": "Sealed votes keyed by {electionId}_{uid}."
+    },
+    "/voteReceipts/{receiptId}": {
+      "schema": { "$ref": "#/entities/VoteReceipt" },
+      "description": "Non-secret vote participation receipts for admin audit."
+    },
+    "/adminLogs/{logId}": {
+      "schema": { "$ref": "#/entities/AdminLog" },
+      "description": "Immutable admin moderation audit log."
+    }
+  }
+}

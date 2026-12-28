@@ -1,0 +1,816 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ---- Global Helpers ----
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function hasVerifiedEmail() {
+      return isSignedIn()
+        && ('email_verified' in request.auth.token)
+        && request.auth.token.email_verified == true
+        && ('email' in request.auth.token)
+        && request.auth.token.email is string;
+    }
+
+    function hasVerifiedPhone() {
+      return isSignedIn()
+        && ('phone_number' in request.auth.token)
+        && request.auth.token.phone_number is string
+        && request.auth.token.phone_number.size() >= 6;
+    }
+
+    function isVerified() {
+      return hasVerifiedEmail() || hasVerifiedPhone();
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidEmailKey(id) {
+      return id is string && id.size() >= 3 && id.size() <= 160 && id.matches('^[^/\\s]+@[^/\\s]+\\.[^/\\s]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isBootstrapAdmin() {
+      return hasVerifiedEmail()
+        && request.auth.token.email.lower() == 'amrielukman72@gmail.com';
+    }
+
+    function isAdmin() {
+      return isBootstrapAdmin() || (
+        hasVerifiedEmail()
+        && exists(/databases/$(database)/documents/admins/$(request.auth.token.email.lower()))
+      );
+    }
+
+    function isMemberAdminId(id) {
+      return isValidId(id)
+        && exists(/databases/$(database)/documents/memberAdmins/$(id))
+        && exists(/databases/$(database)/documents/members/$(id));
+    }
+
+    function isOptionalMemberActor(d) {
+      return !('updatedByMemberId' in d) || isValidId(d.updatedByMemberId);
+    }
+
+    function canWritePublicContent(d) {
+      return isAdmin() || (
+        request.auth == null
+        && ('updatedByMemberId' in d)
+        && isMemberAdminId(d.updatedByMemberId)
+      );
+    }
+
+    function isNotBlocked() {
+      return isVerified() && (
+        !exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        || get(/databases/$(database)/documents/users/$(request.auth.uid)).data.isBlocked == false
+      );
+    }
+
+    function isOptionalUrl(val) {
+      return val is string && val.size() <= 1000 && (
+        val == ''
+        || val.matches('^https?://.+')
+        || val.matches('^/src/assets/.+')
+      );
+    }
+
+    function isOptionalImageSrc(val) {
+      return val is string && (
+        val == ''
+        || (val.size() <= 1000 && (val.matches('^https?://.+') || val.matches('^/src/assets/.+')))
+        || (val.size() <= 700000 && val.matches('^data:image/(jpeg|jpg|png|webp);base64,.+'))
+      );
+    }
+
+    function isOptionalDateTime(data, field) {
+      return !(field in data) || data[field] is timestamp || data[field] == null;
+    }
+
+    // ---- Validation Blueprints ----
+    function isOptionalWebUrl(val) {
+      return val is string && val.size() <= 500 && (
+        val == ''
+        || val.matches('^https?://.+')
+      );
+    }
+
+    function isValidSiteSettings(d) {
+      return d.keys().hasAll(['slogan', 'batchName', 'year', 'heroImageUrl', 'heroKicker', 'updatedAt'])
+        && d.keys().hasOnly([
+          'slogan', 'batchName', 'year', 'heroImageUrl', 'heroKicker',
+          'aboutDescription', 'maleCountOverride', 'femaleCountOverride',
+          'footerDescription', 'footerCredit', 'updatedByMemberId', 'updatedAt'
+        ])
+        && d.slogan is string && d.slogan.size() >= 1 && d.slogan.size() <= 240
+        && d.batchName is string && d.batchName.size() >= 1 && d.batchName.size() <= 80
+        && d.year is string && d.year.matches('^[0-9]{4}$')
+        && isOptionalImageSrc(d.heroImageUrl)
+        && d.heroKicker is string && d.heroKicker.size() <= 100
+        && (!('aboutDescription' in d) || (d.aboutDescription is string && d.aboutDescription.size() <= 800))
+        && (!('maleCountOverride' in d) || d.maleCountOverride == null || (d.maleCountOverride is int && d.maleCountOverride >= 0 && d.maleCountOverride <= 10000))
+        && (!('femaleCountOverride' in d) || d.femaleCountOverride == null || (d.femaleCountOverride is int && d.femaleCountOverride >= 0 && d.femaleCountOverride <= 10000))
+        && (!('footerDescription' in d) || (d.footerDescription is string && d.footerDescription.size() <= 300))
+        && (!('footerCredit' in d) || (d.footerCredit is string && d.footerCredit.size() <= 160))
+        && isOptionalMemberActor(d)
+        && d.updatedAt is timestamp;
+    }
+
+    function isValidAppearanceSettings(d) {
+      return d.keys().hasAll(['heroImageUrl', 'heroOverlayOpacity', 'aboutBannerImageUrl', 'updatedAt'])
+        && d.keys().hasOnly([
+          'brandIconUrl', 'heroImageUrl', 'heroImagePosition',
+          'heroImageUrlMobile', 'heroMobileImagePosition', 'heroMobileImageFit',
+          'heroOverlayOpacity',
+          'heroTitle', 'heroSubtitle', 'heroTitleSize', 'heroSubtitleSize',
+          'heroAlignX', 'heroAlignY', 'heroPrimaryCtaLabel', 'heroSecondaryCtaLabel',
+          'aboutBannerImageUrl', 'updatedByMemberId', 'updatedAt'
+        ])
+        && (!('brandIconUrl' in d) || isOptionalImageSrc(d.brandIconUrl))
+        && isOptionalImageSrc(d.heroImageUrl)
+        && (!('heroImagePosition' in d) || d.heroImagePosition in ['top', 'center', 'bottom'])
+        && (!('heroImageUrlMobile' in d) || isOptionalImageSrc(d.heroImageUrlMobile))
+        && (!('heroMobileImagePosition' in d) || d.heroMobileImagePosition in ['left', 'center', 'right', 'top', 'bottom'])
+        && (!('heroMobileImageFit' in d) || d.heroMobileImageFit in ['cover', 'contain'])
+        && (d.heroOverlayOpacity is float || d.heroOverlayOpacity is int)
+        && d.heroOverlayOpacity >= 0.25 && d.heroOverlayOpacity <= 0.85
+        && (!('heroTitle' in d) || (d.heroTitle is string && d.heroTitle.size() <= 120))
+        && (!('heroSubtitle' in d) || (d.heroSubtitle is string && d.heroSubtitle.size() <= 240))
+        && (!('heroTitleSize' in d) || d.heroTitleSize in ['sm', 'md', 'lg', 'xl'])
+        && (!('heroSubtitleSize' in d) || d.heroSubtitleSize in ['sm', 'md', 'lg'])
+        && (!('heroAlignX' in d) || d.heroAlignX in ['left', 'center', 'right'])
+        && (!('heroAlignY' in d) || d.heroAlignY in ['top', 'center', 'bottom'])
+        && (!('heroPrimaryCtaLabel' in d) || (d.heroPrimaryCtaLabel is string && d.heroPrimaryCtaLabel.size() <= 40))
+        && (!('heroSecondaryCtaLabel' in d) || (d.heroSecondaryCtaLabel is string && d.heroSecondaryCtaLabel.size() <= 40))
+        && isOptionalImageSrc(d.aboutBannerImageUrl)
+        && isOptionalMemberActor(d)
+        && d.updatedAt is timestamp;
+    }
+
+    function isValidSocialSettings(d) {
+      return d.keys().hasAll([
+          'instagramUrl', 'instagramLabel', 'instagramImageUrl',
+          'spotifyUrl', 'spotifyLabel', 'spotifyImageUrl',
+          'tiktokUrl', 'tiktokLabel', 'tiktokImageUrl',
+          'updatedAt'
+        ])
+        && d.keys().hasOnly([
+          'instagramUrl', 'instagramLabel', 'instagramImageUrl',
+          'spotifyUrl', 'spotifyLabel', 'spotifyImageUrl',
+          'tiktokUrl', 'tiktokLabel', 'tiktokImageUrl',
+          'updatedByMemberId', 'updatedAt'
+        ])
+        && isOptionalWebUrl(d.instagramUrl)
+        && d.instagramLabel is string && d.instagramLabel.size() <= 80
+        && isOptionalImageSrc(d.instagramImageUrl)
+        && isOptionalWebUrl(d.spotifyUrl)
+        && d.spotifyLabel is string && d.spotifyLabel.size() <= 80
+        && isOptionalImageSrc(d.spotifyImageUrl)
+        && isOptionalWebUrl(d.tiktokUrl)
+        && d.tiktokLabel is string && d.tiktokLabel.size() <= 80
+        && isOptionalImageSrc(d.tiktokImageUrl)
+        && isOptionalMemberActor(d)
+        && d.updatedAt is timestamp;
+    }
+
+    function isValidCopySettings(d) {
+      return d.keys().hasOnly([
+          'brandName', 'navHome', 'navTentang', 'navStruktur', 'navAnggota',
+          'navGallery', 'navPrestasi', 'navAcara', 'navVoting', 'navSaran',
+          'aboutKicker', 'aboutTitlePrefix', 'statTotalLabel', 'statMaleLabel', 'statFemaleLabel',
+          'strukturKicker', 'strukturTitle', 'strukturSubtitle', 'strukturBaninLabel', 'strukturBanatLabel',
+          'anggotaKicker', 'anggotaTitle', 'anggotaSubtitle', 'anggotaSearchPlaceholder',
+          'galleryKicker', 'galleryTitle', 'gallerySubtitle',
+          'prestasiKicker', 'prestasiTitle', 'prestasiSubtitle',
+          'acaraKicker', 'acaraTitle', 'acaraSubtitle', 'acaraUpcomingLabel', 'acaraCompletedLabel',
+          'votingKicker', 'votingTitle', 'votingSubtitle', 'votingReminderText', 'votingClosedBanner',
+          'saranKicker', 'saranTitle', 'saranSubtitle', 'saranSubmitLabel',
+          'footerQuickLinkTitle', 'footerCopyrightSuffix', 'updatedByMemberId', 'updatedAt'
+        ])
+        && isOptionalMemberActor(d)
+        && d.updatedAt is timestamp
+        && d.brandName is string && d.brandName.size() <= 60
+        && d.navHome is string && d.navHome.size() <= 32
+        && d.navTentang is string && d.navTentang.size() <= 32
+        && d.navStruktur is string && d.navStruktur.size() <= 32
+        && d.navAnggota is string && d.navAnggota.size() <= 32
+        && d.navGallery is string && d.navGallery.size() <= 32
+        && d.navPrestasi is string && d.navPrestasi.size() <= 32
+        && d.navAcara is string && d.navAcara.size() <= 32
+        && d.navVoting is string && d.navVoting.size() <= 32
+        && d.navSaran is string && d.navSaran.size() <= 32
+        && d.aboutKicker is string && d.aboutKicker.size() <= 80
+        && d.aboutTitlePrefix is string && d.aboutTitlePrefix.size() <= 60
+        && d.statTotalLabel is string && d.statTotalLabel.size() <= 50
+        && d.statMaleLabel is string && d.statMaleLabel.size() <= 50
+        && d.statFemaleLabel is string && d.statFemaleLabel.size() <= 50
+        && d.strukturKicker is string && d.strukturKicker.size() <= 80
+        && d.strukturTitle is string && d.strukturTitle.size() <= 80
+        && d.strukturSubtitle is string && d.strukturSubtitle.size() <= 240
+        && d.strukturBaninLabel is string && d.strukturBaninLabel.size() <= 40
+        && d.strukturBanatLabel is string && d.strukturBanatLabel.size() <= 40
+        && d.anggotaKicker is string && d.anggotaKicker.size() <= 80
+        && d.anggotaTitle is string && d.anggotaTitle.size() <= 80
+        && d.anggotaSubtitle is string && d.anggotaSubtitle.size() <= 240
+        && d.anggotaSearchPlaceholder is string && d.anggotaSearchPlaceholder.size() <= 100
+        && d.galleryKicker is string && d.galleryKicker.size() <= 80
+        && d.galleryTitle is string && d.galleryTitle.size() <= 80
+        && d.gallerySubtitle is string && d.gallerySubtitle.size() <= 240
+        && d.prestasiKicker is string && d.prestasiKicker.size() <= 80
+        && d.prestasiTitle is string && d.prestasiTitle.size() <= 80
+        && d.prestasiSubtitle is string && d.prestasiSubtitle.size() <= 240
+        && d.acaraKicker is string && d.acaraKicker.size() <= 80
+        && d.acaraTitle is string && d.acaraTitle.size() <= 80
+        && d.acaraSubtitle is string && d.acaraSubtitle.size() <= 240
+        && d.acaraUpcomingLabel is string && d.acaraUpcomingLabel.size() <= 40
+        && d.acaraCompletedLabel is string && d.acaraCompletedLabel.size() <= 40
+        && d.votingKicker is string && d.votingKicker.size() <= 80
+        && d.votingTitle is string && d.votingTitle.size() <= 80
+        && d.votingSubtitle is string && d.votingSubtitle.size() <= 240
+        && d.votingReminderText is string && d.votingReminderText.size() <= 300
+        && d.votingClosedBanner is string && d.votingClosedBanner.size() <= 120
+        && d.saranKicker is string && d.saranKicker.size() <= 80
+        && d.saranTitle is string && d.saranTitle.size() <= 80
+        && d.saranSubtitle is string && d.saranSubtitle.size() <= 280
+        && d.saranSubmitLabel is string && d.saranSubmitLabel.size() <= 50
+        && d.footerQuickLinkTitle is string && d.footerQuickLinkTitle.size() <= 50
+        && d.footerCopyrightSuffix is string && d.footerCopyrightSuffix.size() <= 120;
+    }
+
+    function isValidContactSettings(d) {
+      return d.keys().hasAll(['adminWhatsapp', 'chairWhatsapp', 'updatedAt'])
+        && d.keys().hasOnly(['adminWhatsapp', 'chairWhatsapp', 'updatedAt'])
+        && d.adminWhatsapp is string && d.adminWhatsapp.size() <= 16 && d.adminWhatsapp.matches('^(|628[0-9]{7,13})$')
+        && d.chairWhatsapp is string && d.chairWhatsapp.size() <= 16 && d.chairWhatsapp.matches('^(|628[0-9]{7,13})$')
+        && d.updatedAt is timestamp;
+    }
+
+    function isValidAdminEntry(d) {
+      return d.keys().hasAll(['email', 'addedBy', 'addedAt'])
+        && d.keys().hasOnly(['email', 'addedBy', 'addedAt'])
+        && d.email is string && d.email.size() >= 3 && d.email.size() <= 160
+        && d.addedBy is string && d.addedBy.size() >= 1 && d.addedBy.size() <= 160
+        && d.addedAt is timestamp;
+    }
+
+    function isValidMemberAdminEntry(d) {
+      return d.keys().hasAll(['memberId', 'fullName', 'addedBy', 'addedAt'])
+        && d.keys().hasOnly(['memberId', 'fullName', 'addedBy', 'addedAt'])
+        && isValidId(d.memberId)
+        && d.fullName is string && d.fullName.size() >= 1 && d.fullName.size() <= 100
+        && d.addedBy is string && d.addedBy.size() >= 1 && d.addedBy.size() <= 160
+        && d.addedAt is timestamp;
+    }
+
+    function isValidUserProfile(d) {
+      return d.keys().hasAll(['uid', 'email', 'googleName', 'displayName', 'photoURL', 'createdAt', 'lastLoginAt', 'isBlocked'])
+        && d.keys().hasOnly(['uid', 'email', 'phoneNumber', 'googleName', 'displayName', 'photoURL', 'createdAt', 'lastLoginAt', 'updatedAt', 'isBlocked', 'blockedAt', 'blockedReason', 'memberNameCompleted'])
+        && d.uid is string && d.uid.size() >= 1 && d.uid.size() <= 128
+        && d.email is string && d.email.size() <= 160 && (d.email == '' || d.email.size() >= 3)
+        && (!('phoneNumber' in d) || (d.phoneNumber is string && d.phoneNumber.size() <= 24))
+        && d.googleName is string && d.googleName.size() <= 120
+        && d.displayName is string && d.displayName.size() >= 1 && d.displayName.size() <= 80
+        && isOptionalImageSrc(d.photoURL)
+        && d.createdAt is timestamp
+        && d.lastLoginAt is timestamp
+        && isOptionalDateTime(d, 'updatedAt')
+        && d.isBlocked is bool
+        && isOptionalDateTime(d, 'blockedAt')
+        && (!('blockedReason' in d) || (d.blockedReason is string && d.blockedReason.size() <= 300))
+        && (!('memberNameCompleted' in d) || d.memberNameCompleted is bool);
+    }
+
+    function isValidMember(d) {
+      return d.keys().hasAll(['fullName', 'role', 'photoUrl', 'order', 'createdAt', 'updatedAt'])
+        && d.keys().hasOnly(['fullName', 'role', 'photoUrl', 'gender', 'handle', 'order', 'updatedByMemberId', 'createdAt', 'updatedAt'])
+        && d.fullName is string && d.fullName.size() >= 1 && d.fullName.size() <= 100
+        && d.role is string && d.role.size() <= 80
+        && isOptionalImageSrc(d.photoUrl)
+        && (!('gender' in d) || d.gender in ['L', 'P', ''])
+        && (!('handle' in d) || (d.handle is string && d.handle.size() <= 60))
+        && d.order is int && d.order >= 0 && d.order <= 10000
+        && isOptionalMemberActor(d)
+        && d.createdAt is timestamp
+        && d.updatedAt is timestamp;
+    }
+
+    function isValidAchievement(d) {
+      return d.keys().hasAll(['title', 'description', 'imageUrl', 'year', 'order', 'createdAt', 'updatedAt'])
+        && d.keys().hasOnly(['title', 'description', 'imageUrl', 'year', 'order', 'updatedByMemberId', 'createdAt', 'updatedAt'])
+        && d.title is string && d.title.size() >= 1 && d.title.size() <= 140
+        && d.description is string && d.description.size() <= 600
+        && isOptionalImageSrc(d.imageUrl)
+        && d.year is string && d.year.matches('^(|[0-9]{4})$')
+        && d.order is int && d.order >= 0 && d.order <= 10000
+        && isOptionalMemberActor(d)
+        && d.createdAt is timestamp
+        && d.updatedAt is timestamp;
+    }
+
+    function isValidOfficer(d) {
+      return d.keys().hasAll(['name', 'role', 'parentId', 'photoUrl', 'period', 'order', 'createdAt', 'updatedAt'])
+        && d.keys().hasOnly(['name', 'role', 'division', 'parentId', 'photoUrl', 'period', 'order', 'updatedByMemberId', 'createdAt', 'updatedAt'])
+        && d.name is string && d.name.size() >= 1 && d.name.size() <= 100
+        && d.role is string && d.role.size() >= 1 && d.role.size() <= 80
+        && (!('division' in d) || d.division in ['banin', 'banat'])
+        && (d.parentId == null || isValidId(d.parentId))
+        && isOptionalImageSrc(d.photoUrl)
+        && d.period is string && d.period.size() >= 1 && d.period.size() <= 40
+        && d.order is int && d.order >= 0 && d.order <= 1000
+        && isOptionalMemberActor(d)
+        && d.createdAt is timestamp
+        && d.updatedAt is timestamp;
+    }
+
+    function isValidSuggestion(d) {
+      return d.keys().hasAll(['recipient', 'senderName', 'senderUid', 'category', 'message', 'status', 'createdAt', 'updatedAt'])
+        && d.keys().hasOnly(['recipient', 'senderName', 'senderUid', 'category', 'message', 'status', 'createdAt', 'updatedAt'])
+        && d.recipient in ['Admin', 'Ketua Angkatan']
+        && d.senderName is string && d.senderName.size() >= 1 && d.senderName.size() <= 80
+        && (d.senderUid == null || (d.senderUid is string && d.senderUid.size() >= 1 && d.senderUid.size() <= 128))
+        && d.category is string && d.category.size() <= 40
+        && d.message is string && d.message.size() >= 3 && d.message.size() <= 1500
+        && d.status in ['baru', 'dibaca', 'selesai']
+        && d.createdAt is timestamp
+        && d.updatedAt is timestamp;
+    }
+
+    function isValidBoard(d) {
+      return d.keys().hasAll(['position', 'fullName', 'period', 'photoUrl', 'order', 'createdAt', 'updatedAt'])
+        && d.keys().hasOnly(['position', 'fullName', 'period', 'photoUrl', 'order', 'createdAt', 'updatedAt'])
+        && d.position is string && d.position.size() >= 1 && d.position.size() <= 80
+        && d.fullName is string && d.fullName.size() >= 1 && d.fullName.size() <= 100
+        && d.period is string && d.period.size() >= 1 && d.period.size() <= 40
+        && isOptionalImageSrc(d.photoUrl)
+        && d.order is int && d.order >= 0 && d.order <= 1000
+        && d.createdAt is timestamp
+        && d.updatedAt is timestamp;
+    }
+
+    function isValidGallery(d) {
+      return d.keys().hasAll(['title', 'caption', 'dateLabel', 'imageUrl', 'span', 'order', 'createdAt'])
+        && d.keys().hasOnly(['title', 'caption', 'dateLabel', 'imageUrl', 'span', 'order', 'updatedByMemberId', 'createdAt'])
+        && d.title is string && d.title.size() >= 1 && d.title.size() <= 120
+        && d.caption is string && d.caption.size() <= 360
+        && d.dateLabel is string && d.dateLabel.size() <= 60
+        && isOptionalImageSrc(d.imageUrl) && d.imageUrl.size() >= 1
+        && d.span in ['wide', 'tall', 'normal']
+        && d.order is int && d.order >= 0 && d.order <= 1000
+        && isOptionalMemberActor(d)
+        && d.createdAt is timestamp;
+    }
+
+    function isValidStory(d) {
+      return d.keys().hasAll(['title', 'category', 'excerpt', 'content', 'coverUrl', 'authorName', 'authorUid', 'dateLabel', 'status', 'createdAt', 'updatedAt'])
+        && d.keys().hasOnly(['title', 'category', 'excerpt', 'content', 'coverUrl', 'authorName', 'authorUid', 'dateLabel', 'status', 'createdAt', 'updatedAt'])
+        && d.title is string && d.title.size() >= 1 && d.title.size() <= 160
+        && d.category in ['Karier', 'Kuliah', 'Kenangan']
+        && d.excerpt is string && d.excerpt.size() >= 1 && d.excerpt.size() <= 300
+        && d.content is string && d.content.size() >= 1 && d.content.size() <= 12000
+        && isOptionalImageSrc(d.coverUrl)
+        && d.authorName is string && d.authorName.size() >= 1 && d.authorName.size() <= 100
+        && d.authorUid is string && d.authorUid.size() >= 1 && d.authorUid.size() <= 128
+        && d.dateLabel is string && d.dateLabel.size() <= 60
+        && d.status in ['draft', 'published']
+        && d.createdAt is timestamp
+        && d.updatedAt is timestamp;
+    }
+
+    function isValidEvent(d) {
+      return d.keys().hasAll(['title', 'description', 'startAt', 'endAt', 'location', 'imageUrl', 'createdAt', 'updatedAt'])
+        && d.keys().hasOnly(['title', 'description', 'startAt', 'endAt', 'location', 'imageUrl', 'updatedByMemberId', 'createdAt', 'updatedAt'])
+        && d.title is string && d.title.size() >= 1 && d.title.size() <= 140
+        && d.description is string && d.description.size() <= 1200
+        && d.startAt is timestamp
+        && d.endAt is timestamp
+        && d.location is string && d.location.size() <= 200
+        && isOptionalImageSrc(d.imageUrl)
+        && isOptionalMemberActor(d)
+        && d.createdAt is timestamp
+        && d.updatedAt is timestamp;
+    }
+
+    function isValidRsvp(d) {
+      return d.keys().hasAll(['eventId', 'userId', 'displayName', 'createdAt'])
+        && d.keys().hasOnly(['eventId', 'userId', 'memberId', 'displayName', 'createdAt'])
+        && isValidId(d.eventId)
+        && d.userId is string && d.userId.size() >= 1 && d.userId.size() <= 128
+        && (!('memberId' in d) || isValidId(d.memberId))
+        && d.displayName is string && d.displayName.size() >= 1 && d.displayName.size() <= 100
+        && d.createdAt is timestamp;
+    }
+
+    function isValidElection(d) {
+      return d.keys().hasAll(['title', 'category', 'description', 'startAt', 'endAt', 'announceAt', 'status', 'options', 'createdAt', 'updatedAt'])
+        && d.keys().hasOnly(['title', 'category', 'description', 'startAt', 'endAt', 'announceAt', 'status', 'options', 'updatedByMemberId', 'createdAt', 'updatedAt'])
+        && d.title is string && d.title.size() >= 1 && d.title.size() <= 140
+        && d.category is string && d.category.size() >= 1 && d.category.size() <= 60
+        && d.description is string && d.description.size() <= 1000
+        && d.startAt is timestamp
+        && d.endAt is timestamp
+        && d.announceAt is timestamp
+        && d.status in ['aktif', 'arsip']
+        && d.options is list && d.options.size() >= 2 && d.options.size() <= 20
+        && d.options[0] is map
+        && isOptionalMemberActor(d)
+        && d.createdAt is timestamp
+        && d.updatedAt is timestamp;
+    }
+
+    function isValidVote(d) {
+      return d.keys().hasAll(['electionId', 'userId', 'optionId', 'announceAt', 'createdAt'])
+        && d.keys().hasOnly(['electionId', 'userId', 'memberId', 'optionId', 'announceAt', 'createdAt'])
+        && isValidId(d.electionId)
+        && d.userId is string && d.userId.size() >= 1 && d.userId.size() <= 128
+        && (!('memberId' in d) || isValidId(d.memberId))
+        && d.optionId is string && d.optionId.size() >= 1 && d.optionId.size() <= 64 && d.optionId.matches('^[a-zA-Z0-9_\\-]+$')
+        && d.announceAt is timestamp
+        && d.createdAt is timestamp;
+    }
+
+    function isValidVoteReceipt(d) {
+      return d.keys().hasAll(['electionId', 'userId', 'voterDisplayName', 'createdAt'])
+        && d.keys().hasOnly(['electionId', 'userId', 'memberId', 'voterDisplayName', 'createdAt'])
+        && isValidId(d.electionId)
+        && d.userId is string && d.userId.size() >= 1 && d.userId.size() <= 128
+        && (!('memberId' in d) || isValidId(d.memberId))
+        && d.voterDisplayName is string && d.voterDisplayName.size() >= 1 && d.voterDisplayName.size() <= 100
+        && d.createdAt is timestamp;
+    }
+
+    function isValidAdminLog(d) {
+      return d.keys().hasAll(['adminEmail', 'targetUid', 'action', 'detail', 'createdAt'])
+        && d.keys().hasOnly(['adminEmail', 'adminUid', 'adminMemberId', 'targetUid', 'targetType', 'targetId', 'action', 'detail', 'summary', 'createdAt'])
+        && d.adminEmail is string && d.adminEmail.size() >= 3 && d.adminEmail.size() <= 160
+        && (!('adminUid' in d) || (d.adminUid is string && d.adminUid.size() >= 1 && d.adminUid.size() <= 128))
+        && (!('adminMemberId' in d) || isValidId(d.adminMemberId))
+        && (d.targetUid == null || (d.targetUid is string && d.targetUid.size() <= 128))
+        && (!('targetType' in d) || (d.targetType is string && d.targetType.size() <= 60))
+        && (!('targetId' in d) || (d.targetId is string && d.targetId.size() <= 160))
+        && d.action is string && d.action.size() >= 1 && d.action.size() <= 80
+        && d.detail is string && d.detail.size() >= 1 && d.detail.size() <= 400
+        && (!('summary' in d) || (d.summary is string && d.summary.size() <= 400))
+        && d.createdAt is timestamp;
+    }
+
+    // ---- Collection Rules ----
+
+    // Settings: public get for site, appearance, social, and copy; admin write only
+    match /settings/{docId} {
+      allow get: if docId in ['site', 'appearance', 'social', 'copy'] || isAdmin();
+      allow list: if isAdmin();
+      allow create, update: if (
+        (docId == 'site' && canWritePublicContent(incoming()) && isValidSiteSettings(incoming()) && incoming().updatedAt == request.time) ||
+        (docId == 'appearance' && canWritePublicContent(incoming()) && isValidAppearanceSettings(incoming()) && incoming().updatedAt == request.time) ||
+        (docId == 'social' && canWritePublicContent(incoming()) && isValidSocialSettings(incoming()) && incoming().updatedAt == request.time) ||
+        (docId == 'copy' && canWritePublicContent(incoming()) && isValidCopySettings(incoming()) && incoming().updatedAt == request.time) ||
+        (docId == 'contacts' && isAdmin() && isValidContactSettings(incoming()) && incoming().updatedAt == request.time)
+      );
+      allow delete: if docId in ['appearance', 'copy'] && isAdmin();
+    }
+
+    // Admin email allowlist (Google verified admins only)
+    match /admins/{adminEmail} {
+      allow get: if hasVerifiedEmail() && (request.auth.token.email.lower() == adminEmail || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isAdmin() && isValidEmailKey(adminEmail) && isValidAdminEntry(incoming()) && incoming().email.lower() == adminEmail && incoming().addedAt == request.time;
+      allow update: if false;
+      allow delete: if isAdmin() && isValidEmailKey(adminEmail);
+    }
+
+    // Member-name admin allowlist (managed strictly by Google verified admins)
+    match /memberAdmins/{memberId} {
+      allow get: if isValidId(memberId);
+      allow list: if isAdmin();
+      allow create, update: if isAdmin()
+        && isValidId(memberId)
+        && isValidMemberAdminEntry(incoming())
+        && incoming().memberId == memberId
+        && exists(/databases/$(database)/documents/members/$(memberId))
+        && incoming().addedAt == request.time;
+      allow delete: if isAdmin() && isValidId(memberId);
+    }
+
+    // User profiles (PII restricted to owner or admin)
+    match /users/{uid} {
+      allow get: if isSignedIn() && isValidId(uid) && (request.auth.uid == uid || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isVerified()
+        && isValidId(uid)
+        && request.auth.uid == uid
+        && isValidUserProfile(incoming())
+        && incoming().uid == request.auth.uid
+        && (
+          (hasVerifiedEmail() && incoming().email.lower() == request.auth.token.email.lower())
+          || (
+            hasVerifiedPhone()
+            && incoming().email == ''
+            && ('phoneNumber' in incoming())
+            && incoming().phoneNumber == request.auth.token.phone_number
+          )
+        )
+        && incoming().isBlocked == false
+        && incoming().createdAt == request.time
+        && incoming().lastLoginAt == request.time;
+      allow update: if isVerified()
+        && isValidId(uid)
+        && isValidUserProfile(incoming())
+        && incoming().uid == existing().uid
+        && incoming().email == existing().email
+        && ((!('phoneNumber' in existing()) && !('phoneNumber' in incoming())) || (('phoneNumber' in existing()) && ('phoneNumber' in incoming()) && incoming().phoneNumber == existing().phoneNumber))
+        && incoming().createdAt == existing().createdAt
+        && (
+          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['isBlocked', 'blockedAt', 'blockedReason', 'displayName', 'googleName', 'photoURL', 'lastLoginAt', 'updatedAt', 'memberNameCompleted']))
+          || (
+            request.auth.uid == uid
+            && incoming().isBlocked == existing().isBlocked
+            && incoming().updatedAt == request.time
+            && (
+              incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'updatedAt'])
+              || incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoURL', 'updatedAt'])
+              || incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'memberNameCompleted', 'updatedAt'])
+              || incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoURL', 'memberNameCompleted', 'updatedAt'])
+              || (
+                incoming().lastLoginAt == request.time
+                && incoming().diff(existing()).affectedKeys().hasOnly(['googleName', 'photoURL', 'lastLoginAt', 'updatedAt'])
+              )
+            )
+          )
+        );
+      allow delete: if false;
+    }
+
+    // Public cohort member portraits
+    match /members/{memberId} {
+      allow get, list: if true;
+      allow create: if canWritePublicContent(incoming()) && isValidId(memberId) && isValidMember(incoming()) && incoming().createdAt == request.time && incoming().updatedAt == request.time;
+      allow update: if isValidId(memberId)
+        && isValidMember(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          canWritePublicContent(incoming())
+          || incoming().diff(existing()).affectedKeys().hasOnly(['fullName', 'photoUrl', 'updatedAt'])
+        );
+      allow delete: if isAdmin() && isValidId(memberId);
+    }
+
+    // Public hierarchical organization officers tree
+    match /officers/{officerId} {
+      allow get, list: if true;
+      allow create: if canWritePublicContent(incoming()) && isValidId(officerId) && isValidOfficer(incoming())
+        && incoming().parentId != officerId
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if canWritePublicContent(incoming()) && isValidId(officerId) && isValidOfficer(incoming())
+        && incoming().parentId != officerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(officerId);
+    }
+
+    // In-web suggestion box (write by anyone not blocked or anon; read/manage strictly admin)
+    match /suggestions/{suggestionId} {
+      allow get, list: if isAdmin();
+      allow create: if isValidId(suggestionId)
+        && isValidSuggestion(incoming())
+        && incoming().status == 'baru'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (
+          (request.auth == null && incoming().senderUid == null)
+          || (isNotBlocked() && incoming().senderUid == request.auth.uid)
+        );
+      allow update: if isAdmin()
+        && isValidId(suggestionId)
+        && isValidSuggestion(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().senderUid == existing().senderUid
+        && incoming().recipient == existing().recipient
+        && incoming().senderName == existing().senderName
+        && incoming().category == existing().category
+        && incoming().message == existing().message
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']);
+      allow delete: if isAdmin() && isValidId(suggestionId);
+    }
+
+    // Legacy executive committee cards (kept for backward safety)
+    match /board/{boardId} {
+      allow get, list: if true;
+      allow create: if isAdmin() && isValidId(boardId) && isValidBoard(incoming()) && incoming().createdAt == request.time && incoming().updatedAt == request.time;
+      allow update: if isAdmin() && isValidId(boardId) && isValidBoard(incoming()) && incoming().createdAt == existing().createdAt && incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(boardId);
+    }
+
+    // Public bento photo gallery
+    match /gallery/{photoId} {
+      allow get, list: if true;
+      allow create: if canWritePublicContent(incoming()) && isValidId(photoId) && isValidGallery(incoming()) && incoming().createdAt == request.time;
+      allow update: if canWritePublicContent(incoming()) && isValidId(photoId) && isValidGallery(incoming()) && incoming().createdAt == existing().createdAt;
+      allow delete: if isAdmin() && isValidId(photoId);
+    }
+
+    // Public cohort achievements showcase
+    match /achievements/{achievementId} {
+      allow get, list: if true;
+      allow create: if canWritePublicContent(incoming()) && isValidId(achievementId) && isValidAchievement(incoming()) && incoming().createdAt == request.time && incoming().updatedAt == request.time;
+      allow update: if canWritePublicContent(incoming()) && isValidId(achievementId) && isValidAchievement(incoming()) && incoming().createdAt == existing().createdAt && incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(achievementId);
+    }
+
+    // Stories: public reads published; drafts visible only to author or admin
+    match /stories/{storyId} {
+      allow get: if isValidId(storyId) && (
+        existing().status == 'published'
+        || (isSignedIn() && existing().authorUid == request.auth.uid)
+        || isAdmin()
+      );
+      allow list: if resource.data.status == 'published'
+        || (isSignedIn() && resource.data.authorUid == request.auth.uid)
+        || isAdmin();
+      allow create: if isVerified() && isNotBlocked() && isValidId(storyId) && isValidStory(incoming())
+        && incoming().authorUid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (isAdmin() || incoming().status == 'draft');
+      allow update: if isValidId(storyId) && isValidStory(incoming())
+        && incoming().authorUid == existing().authorUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && isAdmin();
+      allow delete: if isValidId(storyId) && (
+        isAdmin()
+        || (isSignedIn() && existing().authorUid == request.auth.uid && existing().status == 'draft')
+      );
+    }
+
+    // Public events
+    match /events/{eventId} {
+      allow get, list: if true;
+      allow create: if canWritePublicContent(incoming()) && isValidId(eventId) && isValidEvent(incoming()) && incoming().createdAt == request.time && incoming().updatedAt == request.time;
+      allow update: if canWritePublicContent(incoming()) && isValidId(eventId) && isValidEvent(incoming()) && incoming().createdAt == existing().createdAt && incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(eventId);
+    }
+
+    // RSVPs: keyed by {eventId}_{uid} for signed-in accounts or {eventId}_m_{memberId} for registered members
+    match /rsvps/{rsvpId} {
+      allow get: if isValidId(rsvpId) && (
+        rsvpId.matches('^.+_m_[a-zA-Z0-9_\\-]+$')
+        || (isSignedIn() && (
+          rsvpId.matches('^.+_' + request.auth.uid + '$')
+          || (resource != null && existing().userId == request.auth.uid)
+          || isAdmin()
+        ))
+      );
+      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow create: if isValidId(rsvpId)
+        && isValidRsvp(incoming())
+        && incoming().createdAt == request.time
+        && exists(/databases/$(database)/documents/events/$(incoming().eventId))
+        && (
+          (
+            isNotBlocked()
+            && !('memberId' in incoming())
+            && incoming().userId == request.auth.uid
+            && rsvpId == incoming().eventId + '_' + request.auth.uid
+          )
+          || (
+            request.auth == null
+            && ('memberId' in incoming())
+            && incoming().userId == 'm_' + incoming().memberId
+            && rsvpId == incoming().eventId + '_m_' + incoming().memberId
+            && exists(/databases/$(database)/documents/members/$(incoming().memberId))
+            && incoming().displayName == get(/databases/$(database)/documents/members/$(incoming().memberId)).data.fullName
+          )
+        );
+      allow update: if isAdmin()
+        && isValidId(rsvpId)
+        && isValidRsvp(incoming())
+        && incoming().eventId == existing().eventId
+        && incoming().userId == existing().userId
+        && incoming().createdAt == existing().createdAt;
+      allow delete: if isSignedIn() && isValidId(rsvpId) && (existing().userId == request.auth.uid || isAdmin());
+    }
+
+    // Elections (multi-session voting)
+    match /elections/{electionId} {
+      allow get, list: if true;
+      allow create: if canWritePublicContent(incoming()) && isValidId(electionId) && isValidElection(incoming()) && incoming().createdAt == request.time && incoming().updatedAt == request.time;
+      allow update: if canWritePublicContent(incoming()) && isValidId(electionId) && isValidElection(incoming()) && incoming().createdAt == existing().createdAt && incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(electionId);
+    }
+
+    // Sealed votes: choice hidden before announceAt (except voter's own vote)
+    match /votes/{voteId} {
+      allow get: if isSignedIn() && isValidId(voteId) && (
+        voteId.matches('^.+_' + request.auth.uid + '$')
+        || (resource != null && existing().userId == request.auth.uid)
+        || (resource != null && request.time >= existing().announceAt)
+      );
+      allow list: if (resource.data.announceAt <= request.time)
+        || (isSignedIn() && resource.data.userId == request.auth.uid);
+      allow create: if isValidId(voteId)
+        && isValidVote(incoming())
+        && incoming().createdAt == request.time
+        && exists(/databases/$(database)/documents/elections/$(incoming().electionId))
+        && get(/databases/$(database)/documents/elections/$(incoming().electionId)).data.status == 'aktif'
+        && request.time >= get(/databases/$(database)/documents/elections/$(incoming().electionId)).data.startAt
+        && request.time <= get(/databases/$(database)/documents/elections/$(incoming().electionId)).data.endAt
+        && incoming().announceAt == get(/databases/$(database)/documents/elections/$(incoming().electionId)).data.announceAt
+        && existsAfter(/databases/$(database)/documents/voteReceipts/$(voteId))
+        && (
+          (
+            isNotBlocked()
+            && !('memberId' in incoming())
+            && incoming().userId == request.auth.uid
+            && voteId == incoming().electionId + '_' + request.auth.uid
+          )
+          || (
+            request.auth == null
+            && ('memberId' in incoming())
+            && incoming().userId == 'm_' + incoming().memberId
+            && voteId == incoming().electionId + '_m_' + incoming().memberId
+            && exists(/databases/$(database)/documents/members/$(incoming().memberId))
+          )
+        );
+      allow update: if isAdmin()
+        && isValidId(voteId)
+        && isValidVote(incoming())
+        && incoming().electionId == existing().electionId
+        && incoming().userId == existing().userId
+        && incoming().createdAt == existing().createdAt;
+      allow delete: if isAdmin() && isValidId(voteId);
+    }
+
+    // Non-secret vote participation receipts for admin audit
+    match /voteReceipts/{receiptId} {
+      allow get: if isValidId(receiptId) && (
+        receiptId.matches('^.+_m_[a-zA-Z0-9_\\-]+$')
+        || (isSignedIn() && (
+          receiptId.matches('^.+_' + request.auth.uid + '$')
+          || (resource != null && existing().userId == request.auth.uid)
+          || isAdmin()
+        ))
+      );
+      allow list: if isAdmin() || (isSignedIn() && resource.data.userId == request.auth.uid);
+      allow create: if isValidId(receiptId)
+        && isValidVoteReceipt(incoming())
+        && incoming().createdAt == request.time
+        && existsAfter(/databases/$(database)/documents/votes/$(receiptId))
+        && (
+          (
+            isNotBlocked()
+            && !('memberId' in incoming())
+            && incoming().userId == request.auth.uid
+            && receiptId == incoming().electionId + '_' + request.auth.uid
+          )
+          || (
+            request.auth == null
+            && ('memberId' in incoming())
+            && incoming().userId == 'm_' + incoming().memberId
+            && receiptId == incoming().electionId + '_m_' + incoming().memberId
+            && exists(/databases/$(database)/documents/members/$(incoming().memberId))
+            && incoming().voterDisplayName == get(/databases/$(database)/documents/members/$(incoming().memberId)).data.fullName
+          )
+        );
+      allow update: if false;
+      allow delete: if isAdmin() && isValidId(receiptId);
+    }
+
+    // Immutable admin audit logs
+    match /adminLogs/{logId} {
+      allow get, list: if isAdmin();
+      allow create: if isValidId(logId)
+        && isValidAdminLog(incoming())
+        && incoming().createdAt == request.time
+        && (
+          isAdmin()
+          || (
+            request.auth == null
+            && ('adminMemberId' in incoming())
+            && isMemberAdminId(incoming().adminMemberId)
+            && incoming().adminUid == 'm_' + incoming().adminMemberId
+          )
+        );
+      allow update, delete: if false;
+    }
+  }
+}
