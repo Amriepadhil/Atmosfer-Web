@@ -87,6 +87,23 @@ function memberActorField(actorMemberId?: string): { updatedByMemberId?: string 
   return actorMemberId ? { updatedByMemberId: actorMemberId } : {};
 }
 
+const MAX_FIRESTORE_DOC_BYTES = 950_000;
+
+function estimatePayloadBytes(payload: Record<string, unknown>): number {
+  const json = JSON.stringify(payload);
+  return typeof TextEncoder !== 'undefined' ? new TextEncoder().encode(json).length : json.length;
+}
+
+function assertFirestoreDocSize(payload: Record<string, unknown>, label: string): void {
+  const bytes = estimatePayloadBytes(payload);
+  if (bytes > MAX_FIRESTORE_DOC_BYTES) {
+    const kb = Math.round(bytes / 1024);
+    throw new Error(
+      `Ukuran total ${label} terlalu besar (${kb} KB, batas aman 927 KB). Kurangi ukuran atau jumlah gambar yang diunggah.`
+    );
+  }
+}
+
 async function upsertFirestoreDoc(
   ref: ReturnType<typeof doc>,
   payload: Record<string, unknown>,
@@ -1018,25 +1035,29 @@ export async function saveAppearanceSettings(
 ): Promise<void> {
   const safeOpacity = clampOverlayOpacity(appearance.heroOverlayOpacity, 0.55);
   const layout = normalizeHeroLayout(appearance);
+  const appearancePayload = {
+    brandIconUrl: sanitizeImageUrl(appearance.brandIconUrl || ''),
+    heroImageUrl: sanitizeImageUrl(appearance.heroImageUrl),
+    heroImagePosition: layout.heroImagePosition,
+    heroImageUrlMobile: sanitizeImageUrl(appearance.heroImageUrlMobile || ''),
+    heroMobileImagePosition: layout.heroMobileImagePosition,
+    heroMobileImageFit: layout.heroMobileImageFit,
+    heroOverlayOpacity: safeOpacity,
+    heroTitle: (appearance.heroTitle || '').trim().slice(0, 120),
+    heroSubtitle: (appearance.heroSubtitle || '').trim().slice(0, 240),
+    heroTitleSize: layout.heroTitleSize,
+    heroSubtitleSize: layout.heroSubtitleSize,
+    heroAlignX: layout.heroAlignX,
+    heroAlignY: layout.heroAlignY,
+    heroPrimaryCtaLabel: (appearance.heroPrimaryCtaLabel ?? '').trim().slice(0, 40),
+    heroSecondaryCtaLabel: (appearance.heroSecondaryCtaLabel ?? '').trim().slice(0, 40),
+    aboutBannerImageUrl: sanitizeImageUrl(appearance.aboutBannerImageUrl),
+    ...memberActorField(actorMemberId),
+  };
+  assertFirestoreDocSize(appearancePayload, 'pengaturan tampilan');
   try {
     await setDoc(doc(db, 'settings', 'appearance'), {
-      brandIconUrl: sanitizeImageUrl(appearance.brandIconUrl || ''),
-      heroImageUrl: sanitizeImageUrl(appearance.heroImageUrl),
-      heroImagePosition: layout.heroImagePosition,
-      heroImageUrlMobile: sanitizeImageUrl(appearance.heroImageUrlMobile || ''),
-      heroMobileImagePosition: layout.heroMobileImagePosition,
-      heroMobileImageFit: layout.heroMobileImageFit,
-      heroOverlayOpacity: safeOpacity,
-      heroTitle: (appearance.heroTitle || '').trim().slice(0, 120),
-      heroSubtitle: (appearance.heroSubtitle || '').trim().slice(0, 240),
-      heroTitleSize: layout.heroTitleSize,
-      heroSubtitleSize: layout.heroSubtitleSize,
-      heroAlignX: layout.heroAlignX,
-      heroAlignY: layout.heroAlignY,
-      heroPrimaryCtaLabel: (appearance.heroPrimaryCtaLabel ?? '').trim().slice(0, 40),
-      heroSecondaryCtaLabel: (appearance.heroSecondaryCtaLabel ?? '').trim().slice(0, 40),
-      aboutBannerImageUrl: sanitizeImageUrl(appearance.aboutBannerImageUrl),
-      ...memberActorField(actorMemberId),
+      ...appearancePayload,
       updatedAt: serverTimestamp(),
     });
     await logAdminAction({
@@ -1192,18 +1213,22 @@ export async function saveSocialSettings(
   if (!ig.valid) throw new Error(`Instagram: ${ig.error}`);
   if (!sp.valid) throw new Error(`Spotify: ${sp.error}`);
   if (!yt.valid) throw new Error(`YouTube: ${yt.error}`);
+  const socialPayload = {
+    instagramUrl: ig.url.slice(0, 500),
+    instagramLabel: social.instagramLabel.trim().slice(0, 80),
+    instagramImageUrl: sanitizeImageUrl(social.instagramImageUrl),
+    spotifyUrl: sp.url.slice(0, 500),
+    spotifyLabel: social.spotifyLabel.trim().slice(0, 80),
+    spotifyImageUrl: sanitizeImageUrl(social.spotifyImageUrl),
+    tiktokUrl: yt.url.slice(0, 500),
+    tiktokLabel: social.tiktokLabel.trim().slice(0, 80),
+    tiktokImageUrl: sanitizeImageUrl(social.tiktokImageUrl),
+    ...memberActorField(actorMemberId),
+  };
+  assertFirestoreDocSize(socialPayload, 'media sosial');
   try {
     await setDoc(doc(db, 'settings', 'social'), {
-      instagramUrl: ig.url.slice(0, 500),
-      instagramLabel: social.instagramLabel.trim().slice(0, 80),
-      instagramImageUrl: sanitizeImageUrl(social.instagramImageUrl),
-      spotifyUrl: sp.url.slice(0, 500),
-      spotifyLabel: social.spotifyLabel.trim().slice(0, 80),
-      spotifyImageUrl: sanitizeImageUrl(social.spotifyImageUrl),
-      tiktokUrl: yt.url.slice(0, 500),
-      tiktokLabel: social.tiktokLabel.trim().slice(0, 80),
-      tiktokImageUrl: sanitizeImageUrl(social.tiktokImageUrl),
-      ...memberActorField(actorMemberId),
+      ...socialPayload,
       updatedAt: serverTimestamp(),
     });
     await logAdminAction({
@@ -1625,6 +1650,12 @@ export async function saveEvent(
   const id = input.id || genId('evt');
   const startDate = new Date(input.startAt);
   const endDate = new Date(input.endAt || input.startAt);
+  if (Number.isNaN(startDate.getTime()) || Number.isNaN(endDate.getTime())) {
+    throw new Error('Tanggal mulai atau selesai acara tidak valid.');
+  }
+  if (endDate.getTime() < startDate.getTime()) {
+    throw new Error('Waktu selesai acara tidak boleh lebih awal dari waktu mulai.');
+  }
   const payload = {
     title: input.title.trim().slice(0, 140),
     description: input.description.trim().slice(0, 1200),
@@ -1683,30 +1714,60 @@ export async function saveElection(
 ): Promise<void> {
   const isNew = !input.id;
   const id = input.id || `elec_${slugifyId(input.title)}_${Date.now().toString(36).slice(-4)}`;
+  const startDate = new Date(input.startAt);
+  const endDate = new Date(input.endAt);
+  const announceDate = new Date(input.announceAt);
+  if (
+    Number.isNaN(startDate.getTime()) ||
+    Number.isNaN(endDate.getTime()) ||
+    Number.isNaN(announceDate.getTime())
+  ) {
+    throw new Error('Tanggal mulai, penutupan, atau pengumuman voting tidak valid.');
+  }
+  if (endDate.getTime() < startDate.getTime()) {
+    throw new Error('Waktu tutup voting tidak boleh lebih awal dari waktu mulai.');
+  }
+  if (announceDate.getTime() < endDate.getTime()) {
+    throw new Error('Waktu pengumuman hasil tidak boleh lebih awal dari waktu tutup voting.');
+  }
+  const usedOptionIds = new Set<string>();
   const cleanOptions = input.options
     .filter((o) => o.label.trim().length > 0)
     .slice(0, 20)
-    .map((o, idx) => ({
-      id: o.id && /^[a-zA-Z0-9_-]+$/.test(o.id) ? o.id : `opt_${idx + 1}`,
-      label: o.label.trim().slice(0, 100),
-      description: (o.description || '').trim().slice(0, 240),
-      imageUrl: sanitizeImageUrl(o.imageUrl || ''),
-    }));
+    .map((o, idx) => {
+      const baseId = o.id && /^[a-zA-Z0-9_-]+$/.test(o.id) ? o.id.slice(0, 56) : `opt_${idx + 1}`;
+      let uniqueId = baseId;
+      let suffix = 2;
+      while (usedOptionIds.has(uniqueId)) {
+        uniqueId = `${baseId.slice(0, 52)}_${suffix++}`;
+      }
+      usedOptionIds.add(uniqueId);
+      return {
+        id: uniqueId,
+        label: o.label.trim().slice(0, 100),
+        description: (o.description || '').trim().slice(0, 240),
+        imageUrl: sanitizeImageUrl(o.imageUrl || ''),
+      };
+    });
   if (cleanOptions.length < 2) {
     throw new Error('Minimal diperlukan 2 opsi pilihan voting.');
   }
+  const payload = {
+    title: input.title.trim().slice(0, 140),
+    category: input.category.trim().slice(0, 60),
+    description: input.description.trim().slice(0, 1000),
+    startAt: Timestamp.fromDate(startDate),
+    endAt: Timestamp.fromDate(endDate),
+    announceAt: Timestamp.fromDate(announceDate),
+    status: input.status,
+    options: cleanOptions,
+    ...memberActorField(actorMemberId),
+  };
+  assertFirestoreDocSize(
+    { ...payload, startAt: input.startAt, endAt: input.endAt, announceAt: input.announceAt },
+    'sesi voting'
+  );
   try {
-    const payload = {
-      title: input.title.trim().slice(0, 140),
-      category: input.category.trim().slice(0, 60),
-      description: input.description.trim().slice(0, 1000),
-      startAt: Timestamp.fromDate(new Date(input.startAt)),
-      endAt: Timestamp.fromDate(new Date(input.endAt)),
-      announceAt: Timestamp.fromDate(new Date(input.announceAt)),
-      status: input.status,
-      options: cleanOptions,
-      ...memberActorField(actorMemberId),
-    };
     let created = isNew;
     if (isNew) {
       await setDoc(doc(db, 'elections', id), {
@@ -1935,7 +1996,7 @@ export async function batchCancelAllUserActivityAndBlock(params: {
   const ops: Array<(batch: ReturnType<typeof writeBatch>) => void> = [];
 
   for (const rec of receipts) {
-    const voteId = `${rec.electionId}_${rec.userId}`;
+    const voteId = rec.id || `${rec.electionId}_${rec.userId}`;
     ops.push((b) => b.delete(doc(db, 'votes', voteId)));
     ops.push((b) => b.delete(doc(db, 'voteReceipts', voteId)));
   }

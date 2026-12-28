@@ -99,6 +99,14 @@ function toLocalDatetimeInput(iso: string): string {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 
+function safeIsoDate(raw: string, label: string): string {
+  const d = new Date(raw);
+  if (Number.isNaN(d.getTime())) {
+    throw new Error(`${label} tidak valid.`);
+  }
+  return d.toISOString();
+}
+
 function MobileAccordion({
   title,
   subtitle,
@@ -2478,8 +2486,8 @@ export function EventsTab({
         {
           title,
           location,
-          startAt: new Date(startAt).toISOString(),
-          endAt: new Date(endAt || startAt).toISOString(),
+          startAt: safeIsoDate(startAt, 'Waktu mulai acara'),
+          endAt: safeIsoDate(endAt || startAt, 'Waktu selesai acara'),
           imageUrl,
           description,
         },
@@ -2674,9 +2682,9 @@ export function ElectionsTab({
           title,
           category,
           description,
-          startAt: new Date(startAt).toISOString(),
-          endAt: new Date(endAt).toISOString(),
-          announceAt: new Date(announceAt).toISOString(),
+          startAt: safeIsoDate(startAt, 'Waktu mulai voting'),
+          endAt: safeIsoDate(endAt, 'Waktu tutup voting'),
+          announceAt: safeIsoDate(announceAt, 'Waktu pengumuman hasil'),
           status,
           options: options.map((o, i) => ({
             ...o,

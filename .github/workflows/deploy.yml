@@ -40,6 +40,8 @@ jobs:
       - name: Verify built paths are relative
         run: |
           test -f dist/index.html
+          test -f dist/.nojekyll
+          test -d dist/src/assets/images
           grep -q './assets/' dist/index.html
           ! grep -q 'src="/src/' dist/index.html
 

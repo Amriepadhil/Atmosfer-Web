@@ -267,8 +267,14 @@ const SAFE_IMAGE_DATA_URL_RE = /^data:image\/(jpeg|jpg|png|webp);base64,[A-Za-z0
 export function sanitizeImageUrl(url: string): string {
   const trimmed = url.trim();
   if (!trimmed) return '';
-  if (trimmed.startsWith('/src/assets/') || trimmed.startsWith('./src/assets/')) return trimmed;
-  if (/^https?:\/\//i.test(trimmed)) return trimmed;
+  if (
+    trimmed.length <= 1000 &&
+    !trimmed.includes('..') &&
+    (trimmed.startsWith('/src/assets/') || trimmed.startsWith('./src/assets/'))
+  ) {
+    return trimmed;
+  }
+  if (trimmed.length <= 1000 && /^https?:\/\//i.test(trimmed)) return trimmed;
   if (trimmed.length <= 700_000 && SAFE_IMAGE_DATA_URL_RE.test(trimmed)) return trimmed;
   return '';
 }

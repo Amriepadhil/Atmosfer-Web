@@ -135,6 +135,8 @@ test('sanitizeImageUrl rejects javascript: and unsafe data URIs, allows https, l
   assert.equal(sanitizeImageUrl('https://example.com/photo.jpg'), 'https://example.com/photo.jpg');
   assert.equal(sanitizeImageUrl('/src/assets/images/hero.jpg'), '/src/assets/images/hero.jpg');
   assert.equal(sanitizeImageUrl('./src/assets/images/hero.jpg'), './src/assets/images/hero.jpg');
+  assert.equal(sanitizeImageUrl('./src/assets/../secret.jpg'), '');
+  assert.equal(sanitizeImageUrl('../src/assets/images/hero.jpg'), '');
   const safeJpeg = 'data:image/jpeg;base64,/9j/4AAQSkZJRg==';
   const safeWebp = 'data:image/webp;base64,UklGRh4AAABXRUJQ';
   assert.equal(sanitizeImageUrl(safeJpeg), safeJpeg);

@@ -140,7 +140,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       getAccountMeta(firebaseUser);
 
     // 1. Resolve bootstrap admin immediately only for verified admin email
-    const isBootstrap = hasVerifiedEmail && emailLower === BOOTSTRAP_ADMIN_EMAIL;
+    const isBootstrap = hasVerifiedEmail && emailLower === BOOTSTRAP_ADMIN_EMAIL.toLowerCase();
     if (isBootstrap) {
       setIsAdmin(true);
     }

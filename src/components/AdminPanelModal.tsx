@@ -36,6 +36,7 @@ import type {
   UserProfile,
   VoteReceipt,
 } from '../types';
+import { formatReadableError } from '../lib/firebase';
 import { loadAdminBundle } from '../lib/firestoreApi';
 import {
   AchievementsTab,
@@ -347,7 +348,8 @@ export function AdminPanelModal({
     : MOBILE_PRIMARY_GROUPS;
 
   const effectiveTab: TabKey = isMemberMode && MEMBER_BLOCKED_TABS.has(tab) ? 'site' : tab;
-  const notify = (type: 'ok' | 'err', text: string) => setNotice({ type, text });
+  const notify = (type: 'ok' | 'err', text: string) =>
+    setNotice({ type, text: type === 'err' ? formatReadableError(text) : text });
   const activeGroupIndex = visibleTabGroups.findIndex((g) => g.items.some((i) => i.key === effectiveTab));
   const activeGroup = visibleTabGroups[activeGroupIndex >= 0 ? activeGroupIndex : 0];
   const activeMeta = visibleAllTabs.find((t) => t.key === effectiveTab) || ALL_TABS[0];
