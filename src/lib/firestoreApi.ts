@@ -53,12 +53,17 @@ import { clampOverlayOpacity, normalizeHeroLayout, normalizeOfficerDivision, nor
 
 const LEGACY_LOCAL_ASSET_FIXES: Record<string, string> = {
   '/src/assets/images/potret_wisuda_langkah_1798102348377.jpg':
-    '/src/assets/images/potret_wisuda_langkah_1798102348377.png',
+    './src/assets/images/potret_wisuda_langkah_1798102348377.png',
+  './src/assets/images/potret_wisuda_langkah_1798102348377.jpg':
+    './src/assets/images/potret_wisuda_langkah_1798102348377.png',
 };
 
 function resolveStoredImageUrl(value: unknown): string {
   const clean = sanitizeImageUrl(String(value || ''));
-  return LEGACY_LOCAL_ASSET_FIXES[clean] || clean;
+  if (!clean) return '';
+  if (LEGACY_LOCAL_ASSET_FIXES[clean]) return LEGACY_LOCAL_ASSET_FIXES[clean];
+  if (clean.startsWith('/src/assets/')) return `.${clean}`;
+  return clean;
 }
 
 function tsToIso(value: unknown): string {
@@ -208,7 +213,7 @@ export async function loadPublicYearbook(): Promise<PublicYearbookData> {
           slogan: String(siteData.slogan || DEFAULT_SITE_SETTINGS.slogan),
           batchName: String(siteData.batchName || DEFAULT_SITE_SETTINGS.batchName),
           year: String(siteData.year || DEFAULT_SITE_SETTINGS.year),
-          heroImageUrl: sanitizeImageUrl(String(siteData.heroImageUrl || '')) || DEFAULT_SITE_SETTINGS.heroImageUrl,
+          heroImageUrl: resolveStoredImageUrl(siteData.heroImageUrl) || DEFAULT_SITE_SETTINGS.heroImageUrl,
           heroKicker: String(siteData.heroKicker || DEFAULT_SITE_SETTINGS.heroKicker),
           aboutDescription: typeof siteData.aboutDescription === 'string'
             ? siteData.aboutDescription
@@ -243,9 +248,9 @@ export async function loadPublicYearbook(): Promise<PublicYearbookData> {
             heroAlignX: appearanceData.heroAlignX,
             heroAlignY: appearanceData.heroAlignY,
           }),
-          brandIconUrl: sanitizeImageUrl(String(appearanceData.brandIconUrl || '')),
-          heroImageUrl: sanitizeImageUrl(String(appearanceData.heroImageUrl || '')),
-          heroImageUrlMobile: sanitizeImageUrl(String(appearanceData.heroImageUrlMobile || '')),
+          brandIconUrl: resolveStoredImageUrl(appearanceData.brandIconUrl),
+          heroImageUrl: resolveStoredImageUrl(appearanceData.heroImageUrl),
+          heroImageUrlMobile: resolveStoredImageUrl(appearanceData.heroImageUrlMobile),
           heroOverlayOpacity: clampOverlayOpacity(appearanceData.heroOverlayOpacity, 0.55),
           heroTitle: typeof appearanceData.heroTitle === 'string' ? appearanceData.heroTitle : '',
           heroSubtitle: typeof appearanceData.heroSubtitle === 'string' ? appearanceData.heroSubtitle : '',
@@ -257,7 +262,7 @@ export async function loadPublicYearbook(): Promise<PublicYearbookData> {
             typeof appearanceData.heroSecondaryCtaLabel === 'string'
               ? appearanceData.heroSecondaryCtaLabel
               : DEFAULT_APPEARANCE_SETTINGS.heroSecondaryCtaLabel,
-          aboutBannerImageUrl: sanitizeImageUrl(String(appearanceData.aboutBannerImageUrl || '')),
+          aboutBannerImageUrl: resolveStoredImageUrl(appearanceData.aboutBannerImageUrl),
           updatedAt: tsToDate(appearanceData.updatedAt),
         }
       : {
@@ -285,7 +290,7 @@ export async function loadPublicYearbook(): Promise<PublicYearbookData> {
         id: d.id,
         fullName: String(d.data().fullName || ''),
         role: String(d.data().role || ''),
-        photoUrl: sanitizeImageUrl(String(d.data().photoUrl || '')),
+        photoUrl: resolveStoredImageUrl(d.data().photoUrl),
         gender: (d.data().gender === 'L' || d.data().gender === 'P' ? d.data().gender : '') as MemberGender,
         handle: String(d.data().handle || ''),
         order: Number(d.data().order ?? 0),
@@ -301,7 +306,7 @@ export async function loadPublicYearbook(): Promise<PublicYearbookData> {
           role: String(d.data().role || ''),
           division: normalizeOfficerDivision(d.data().division),
           parentId: d.data().parentId ? String(d.data().parentId) : null,
-          photoUrl: sanitizeImageUrl(String(d.data().photoUrl || '')),
+          photoUrl: resolveStoredImageUrl(d.data().photoUrl),
           period: String(d.data().period || ''),
           order: Number(d.data().order ?? 0),
           createdAt: tsToDate(d.data().createdAt),
@@ -340,7 +345,7 @@ export async function loadPublicYearbook(): Promise<PublicYearbookData> {
       startAt: tsToIso(d.data().startAt),
       endAt: tsToIso(d.data().endAt),
       location: String(d.data().location || ''),
-      imageUrl: sanitizeImageUrl(String(d.data().imageUrl || '')),
+      imageUrl: resolveStoredImageUrl(d.data().imageUrl),
       createdAt: tsToDate(d.data().createdAt),
       updatedAt: tsToDate(d.data().updatedAt),
     }));
@@ -360,7 +365,7 @@ export async function loadPublicYearbook(): Promise<PublicYearbookData> {
               id: String(opt.id || ''),
               label: String(opt.label || ''),
               description: opt.description ? String(opt.description) : undefined,
-              imageUrl: opt.imageUrl ? sanitizeImageUrl(String(opt.imageUrl)) : undefined,
+              imageUrl: opt.imageUrl ? resolveStoredImageUrl(opt.imageUrl) : undefined,
             }))
           : [],
         createdAt: tsToDate(d.data().createdAt),

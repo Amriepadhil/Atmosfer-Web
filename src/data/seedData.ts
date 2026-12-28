@@ -11,12 +11,12 @@ import type {
   SocialSettings,
 } from '../types';
 
-export const HERO_IMAGE_URL = '/src/assets/images/hero_atmosfer_2018_1798102348802.jpg';
-export const REUNI_IMAGE_URL = '/src/assets/images/potret_reuni_senja_1798102348772.jpg';
-export const WISUDA_IMAGE_URL = '/src/assets/images/potret_wisuda_langkah_1798102348377.png';
-export const MALAM_IMAGE_URL = '/src/assets/images/potret_malam_keakraban_1798102350081.jpg';
-export const KARIER_IMAGE_URL = '/src/assets/images/cerita_karier_studio_1798102349447.jpg';
-export const KULIAH_IMAGE_URL = '/src/assets/images/cerita_kuliah_perpus_1798102349804.jpg';
+export const HERO_IMAGE_URL = './src/assets/images/hero_atmosfer_2018_1798102348802.jpg';
+export const REUNI_IMAGE_URL = './src/assets/images/potret_reuni_senja_1798102348772.jpg';
+export const WISUDA_IMAGE_URL = './src/assets/images/potret_wisuda_langkah_1798102348377.png';
+export const MALAM_IMAGE_URL = './src/assets/images/potret_malam_keakraban_1798102350081.jpg';
+export const KARIER_IMAGE_URL = './src/assets/images/cerita_karier_studio_1798102349447.jpg';
+export const KULIAH_IMAGE_URL = './src/assets/images/cerita_kuliah_perpus_1798102349804.jpg';
 
 export const DEFAULT_SITE_SETTINGS: SiteSettings = {
   heroKicker: 'OFFICIAL WEBSITE',
